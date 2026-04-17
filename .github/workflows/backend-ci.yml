@@ -1,0 +1,130 @@
+name: Backend CI
+
+# ─────────────────────────────────────────────
+# 何をしているか:
+#   backend/ 配下に変更があった PR と main 反映時に
+#   Pint(整形) / Larastan(静的解析) / Pest(テスト) を実行
+# 学習ポイント:
+#   ・paths フィルタで関係する変更のみ回す（CI 時間短縮）
+#   ・services で MySQL を立ち上げて feature test を実行
+#   ・actions/cache で composer/npm キャッシュを効かせる
+# ─────────────────────────────────────────────
+
+on:
+  pull_request:
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/backend-ci.yml'
+
+# 同一ブランチで新しい push が来たら古い実行をキャンセル（節約）
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Lint / Static Analysis / Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: backend
+
+    # MySQL をサービスコンテナとして起動（Pest Feature テスト用）
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: takavel_testing
+          MYSQL_USER: takavel
+          MYSQL_PASSWORD: takavel
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_mysql, bcmath, intl, zip, redis, gd, exif, pcntl
+          coverage: pcov
+          tools: composer:v2
+
+      # composer キャッシュ（vendor/ ではなく ~/.composer/cache をキャッシュ）
+      - name: Get composer cache dir
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache composer
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ hashFiles('backend/composer.lock') }}
+          restore-keys: ${{ runner.os }}-composer-
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Prepare .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan jwt:secret --force || true
+
+      - name: Pint (format check)
+        run: ./vendor/bin/pint --test
+
+      - name: Larastan (static analysis)
+        run: ./vendor/bin/phpstan analyse --memory-limit=1G
+
+      - name: Wait for MySQL
+        run: |
+          for i in {1..30}; do
+            if mysqladmin ping -h 127.0.0.1 -uroot -proot --silent; then
+              echo "MySQL ready" && exit 0
+            fi
+            sleep 2
+          done
+          echo "MySQL failed to become ready" && exit 1
+
+      - name: Run tests (Pest)
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 3306
+          DB_DATABASE: takavel_testing
+          DB_USERNAME: takavel
+          DB_PASSWORD: takavel
+          REDIS_HOST: 127.0.0.1
+          REDIS_PORT: 6379
+          REDIS_PASSWORD: null
+          CACHE_STORE: redis
+          SESSION_DRIVER: redis
+          QUEUE_CONNECTION: sync
+          MAIL_MAILER: array
+        run: ./vendor/bin/pest --colors=always --compact

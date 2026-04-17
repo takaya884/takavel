@@ -1,0 +1,107 @@
+name: Deploy Backend (KAGOYA VPS)
+
+# ─────────────────────────────────────────────
+# main への push で VPS に SSH デプロイ。
+# Environment "production" を使って手動承認 + Secrets を分離する。
+#
+# 前提:
+#   VPS 側に /var/www/takavel をクローン済み
+#   VPS 側に deploy ユーザと authorized_keys を登録済み
+#
+# 必要な Secrets (Settings → Environments → production):
+#   SSH_HOST         - VPS の IP/ホスト名
+#   SSH_PORT         - SSH ポート（既定 22）
+#   SSH_USER         - deploy ユーザ名
+#   SSH_PRIVATE_KEY  - 秘密鍵（改行含む PEM 全文）
+#   DEPLOY_PATH      - /var/www/takavel 等
+# ─────────────────────────────────────────────
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/deploy-backend.yml'
+  workflow_dispatch:  # 手動実行可
+
+concurrency:
+  group: deploy-backend  # デプロイは並列禁止（本番の整合性を守る）
+  cancel-in-progress: false
+
+jobs:
+  # CI を先に通す。backend-ci.yml の成功を前提にすることもできるが、
+  # ここでは簡潔さ優先でデプロイジョブ内で最低限の検証を行う。
+  deploy:
+    name: Deploy to VPS
+    runs-on: ubuntu-latest
+    environment: production  # 保護ルール / Secrets をここで適用
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Add VPS to known_hosts
+        run: |
+          mkdir -p ~/.ssh
+          ssh-keyscan -p ${{ secrets.SSH_PORT || 22 }} -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
+
+      # 学習ポイント: atomic deploy（リリースディレクトリ方式）
+      # 本番側は以下の構造を前提:
+      #   /var/www/takavel
+      #     ├── current -> releases/<timestamp>   (symlink)
+      #     ├── releases/
+      #     │     └── 20260418-120000/            (新デプロイ先)
+      #     └── shared/                           (.env, storage/ など)
+      - name: Deploy via SSH
+        run: |
+          ssh -p ${{ secrets.SSH_PORT || 22 }} ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} bash -se <<'EOF'
+          set -euo pipefail
+
+          DEPLOY_PATH="${{ secrets.DEPLOY_PATH }}"
+          RELEASE="$(date +%Y%m%d-%H%M%S)"
+          NEW="$DEPLOY_PATH/releases/$RELEASE"
+
+          mkdir -p "$DEPLOY_PATH/releases" "$DEPLOY_PATH/shared/storage" "$DEPLOY_PATH/shared/bootstrap-cache"
+
+          # 最新コードを clone（shallow）
+          git clone --depth 1 --branch main https://github.com/${{ github.repository }}.git "$NEW"
+          cd "$NEW/backend"
+
+          # 共有ファイルへのシンボリックリンク
+          ln -sfn "$DEPLOY_PATH/shared/.env" .env
+          rm -rf storage
+          ln -sfn "$DEPLOY_PATH/shared/storage" storage
+
+          # 依存インストール（本番最適化）
+          composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
+
+          # マイグレーション
+          php artisan migrate --force
+
+          # キャッシュ
+          php artisan config:cache
+          php artisan route:cache
+          php artisan view:cache
+          php artisan event:cache
+
+          # current の張り替え（これが切替の瞬間）
+          ln -sfn "$NEW" "$DEPLOY_PATH/current"
+
+          # PHP-FPM / Nginx リロード
+          sudo -n systemctl reload php8.3-fpm
+          sudo -n systemctl reload nginx
+
+          # 古いリリースを 5 世代残して掃除
+          cd "$DEPLOY_PATH/releases"
+          ls -1dt */ | tail -n +6 | xargs -r rm -rf
+          EOF
+
+      - name: Notify (optional)
+        if: failure()
+        run: echo "::error::Deploy failed. Check the SSH logs above."

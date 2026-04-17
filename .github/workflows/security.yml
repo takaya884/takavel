@@ -1,0 +1,80 @@
+name: Security Audit
+
+# ─────────────────────────────────────────────
+# 依存の脆弱性チェック & GitHub CodeQL
+# 週次で走らせ、main にマージされた後も定期監査する
+# ─────────────────────────────────────────────
+
+on:
+  pull_request:
+    paths:
+      - 'backend/composer.lock'
+      - 'frontend/package-lock.json'
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 3 * * 1'  # 毎週月曜 03:00 UTC
+
+jobs:
+  composer-audit:
+    name: composer audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+      - name: composer audit
+        run: |
+          if [ -f composer.lock ]; then
+            composer audit --locked
+          else
+            echo "composer.lock 未生成のためスキップ"
+          fi
+
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: npm audit (high+)
+        run: |
+          if [ -f package-lock.json ]; then
+            npm audit --omit=dev --audit-level=high
+          else
+            echo "package-lock.json 未生成のためスキップ"
+          fi
+
+  codeql:
+    name: CodeQL (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      security-events: write
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [javascript-typescript]
+        # PHP は CodeQL 未対応（2026 時点）。Larastan + composer audit で代替。
+    steps:
+      - uses: actions/checkout@v4
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+      - name: Perform Analysis
+        uses: github/codeql-action/analyze@v3
