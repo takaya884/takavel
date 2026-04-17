@@ -20,7 +20,7 @@
     "@tanstack/vue-query": "^5.59.0",
     "@vee-validate/zod": "^4.13.2",
     "axios": "^1.7.7",
-    "pinia": "^2.2.6",
+    "pinia": "^3.0.4",
     "vee-validate": "^4.13.2",
     "vue": "^3.5.32",
     "vue-router": "^4.4.5",
