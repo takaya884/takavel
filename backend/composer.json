@@ -8,7 +8,7 @@
     "require": {
         "php": "^8.3",
         "laravel/framework": "^11.31",
-        "laravel/tinker": "^2.9",
+        "laravel/tinker": "^3.0",
         "php-open-source-saver/jwt-auth": "^2.7"
     },
     "require-dev": {
