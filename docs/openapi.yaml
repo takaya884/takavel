@@ -25,6 +25,8 @@ tags:
     description: カテゴリ (admin 書込 / 全ロール読込)
   - name: Articles
     description: 記事 (ロール別権限)
+  - name: ActivityLogs
+    description: 操作履歴 (読み取り専用・自動記録)
 
 security:
   - bearerAuth: []
@@ -437,6 +439,58 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
+  /activity-logs:
+    get:
+      tags: [ActivityLogs]
+      summary: 操作履歴一覧（admin 全件 / editor 自分のみ）
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: filter[user_id]
+          in: query
+          description: admin のみ有効。editor は自分のみに固定
+          schema: { type: integer }
+        - name: filter[action]
+          in: query
+          description: カンマ区切りで複数指定可
+          schema: { type: string }
+        - name: filter[subject_type]
+          in: query
+          schema: { type: string }
+        - name: filter[from]
+          in: query
+          schema: { type: string, format: date-time }
+        - name: filter[to]
+          in: query
+          schema: { type: string, format: date-time }
+        - name: sort
+          in: query
+          schema: { type: string, default: '-created_at' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedActivityLogs' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /activity-logs/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    get:
+      tags: [ActivityLogs]
+      summary: 操作履歴詳細
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ActivityLogEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
 components:
   securitySchemes:
     bearerAuth:
@@ -642,6 +696,38 @@ components:
         slug:        { type: string, pattern: '^[a-z0-9-]+$', maxLength: 220 }
         category_id: { type: [integer, 'null'] }
         status:      { $ref: '#/components/schemas/ArticleStatus' }
+
+    # ---- ActivityLog ----
+    ActivityLog:
+      type: object
+      required: [id, action, context]
+      properties:
+        id:           { type: integer }
+        user_id:      { type: [integer, 'null'] }
+        action:       { type: string, pattern: '^[a-z_]+\.[a-z_\.]+$' }
+        subject_type: { type: [string, 'null'] }
+        subject_id:   { type: [integer, 'null'] }
+        context:
+          type: object
+          additionalProperties: true
+        ip:           { type: [string, 'null'] }
+        user_agent:   { type: [string, 'null'] }
+        created_at:   { type: [string, 'null'], format: date-time }
+
+    ActivityLogEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/ActivityLog' }
+
+    PaginatedActivityLogs:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/ActivityLog' }
+        meta: { $ref: '#/components/schemas/Meta' }
 
     # ---- Problem Details (RFC 7807) ----
     ProblemDetails:

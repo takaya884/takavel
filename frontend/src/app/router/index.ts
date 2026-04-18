@@ -15,6 +15,8 @@ const CategoryFormPage = () => import('@/features/categories/pages/CategoryFormP
 const ArticlesListPage = () => import('@/features/articles/pages/ArticlesListPage.vue')
 const ArticleFormPage = () => import('@/features/articles/pages/ArticleFormPage.vue')
 
+const ActivityLogsListPage = () => import('@/features/activity-logs/pages/ActivityLogsListPage.vue')
+
 declare module 'vue-router' {
   interface RouteMeta {
     requiresAuth?: boolean
@@ -43,6 +45,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'articles',              name: 'articles.list',   component: ArticlesListPage },
       { path: 'articles/new',          name: 'articles.new',    component: ArticleFormPage,    meta: { roles: ['admin', 'editor'] } },
       { path: 'articles/:id/edit',     name: 'articles.edit',   component: ArticleFormPage,    meta: { roles: ['admin', 'editor'] }, props: true },
+
+      { path: 'activity-logs',         name: 'activity-logs.list', component: ActivityLogsListPage, meta: { roles: ['admin', 'editor'] } },
     ],
   },
   { path: '/:pathMatch(.*)*', name: 'not-found', redirect: '/' },

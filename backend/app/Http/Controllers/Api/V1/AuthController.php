@@ -7,16 +7,19 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\LoginRequest;
 use App\Http\Resources\Api\V1\UserResource;
+use Audit\Application\Service\ActivityLogger;
+use Audit\Domain\ValueObject\SubjectRef;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 
 class AuthController extends Controller
 {
-    public function login(LoginRequest $request): JsonResponse
+    public function login(LoginRequest $request, ActivityLogger $logger): JsonResponse
     {
         $credentials = $request->validated();
 
         if (! $token = Auth::guard('api')->attempt($credentials)) {
+            $logger->log('auth.login.failed', null, ['email' => $credentials['email'] ?? null]);
             return response()->json([
                 'type'   => 'https://api.example.com/errors/unauthenticated',
                 'title'  => 'Unauthorized',
@@ -24,6 +27,10 @@ class AuthController extends Controller
                 'detail' => '認証に失敗しました',
             ], 401);
         }
+
+        /** @var \IdentityAccess\Infrastructure\Persistence\Eloquent\UserEloquent $user */
+        $user = Auth::guard('api')->user();
+        $logger->log('auth.login.succeeded', new SubjectRef('User', (int) $user->id));
 
         return $this->respondWithToken($token);
     }

@@ -12,6 +12,7 @@ export type ArticleStatus = Schemas['ArticleStatus']
 export type User = Schemas['User']
 export type Category = Schemas['Category']
 export type Article = Schemas['Article']
+export type ActivityLog = Schemas['ActivityLog']
 
 export type Meta = Schemas['Meta']
 

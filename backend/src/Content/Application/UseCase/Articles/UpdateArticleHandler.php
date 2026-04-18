@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Content\Application\UseCase\Articles;
 
+use Audit\Application\Service\ActivityLogger;
+use Audit\Domain\ValueObject\SubjectRef;
 use Content\Application\DTO\ArticleDto;
 use Content\Domain\Exception\ArticleNotFoundException;
 use Content\Domain\Exception\SlugAlreadyExistsException;
@@ -16,11 +18,14 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class UpdateArticleHandler
 {
-    public function __construct(private ArticleRepository $articles) {}
+    public function __construct(
+        private ArticleRepository $articles,
+        private ActivityLogger $logger,
+    ) {}
 
     public function handle(UpdateArticleCommand $cmd): ArticleDto
     {
-        return DB::transaction(function () use ($cmd) {
+        $dto = DB::transaction(function () use ($cmd) {
             $articleId = new ArticleId($cmd->id);
             $a = $this->articles->findById($articleId);
             if ($a === null) {
@@ -52,5 +57,17 @@ final readonly class UpdateArticleHandler
 
             return ArticleDto::fromDomain($this->articles->save($a));
         });
+
+        $changed = array_filter([
+            'title'       => $cmd->title,
+            'body'        => $cmd->body !== null ? '[updated]' : null,
+            'slug'        => $cmd->slug,
+            'category_id' => $cmd->clearCategory ? null : $cmd->categoryId,
+            'status'      => $cmd->status,
+        ], fn ($v) => $v !== null);
+
+        $this->logger->log('articles.updated', new SubjectRef('Article', $dto->id), $changed);
+
+        return $dto;
     }
 }

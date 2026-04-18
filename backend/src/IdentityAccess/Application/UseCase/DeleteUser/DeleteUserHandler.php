@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IdentityAccess\Application\UseCase\DeleteUser;
 
+use Audit\Application\Service\ActivityLogger;
+use Audit\Domain\ValueObject\SubjectRef;
 use IdentityAccess\Domain\Exception\LastAdminRemovalException;
 use IdentityAccess\Domain\Exception\UserNotFoundException;
 use IdentityAccess\Domain\Repository\UserRepository;
@@ -13,11 +15,14 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class DeleteUserHandler
 {
-    public function __construct(private UserRepository $users) {}
+    public function __construct(
+        private UserRepository $users,
+        private ActivityLogger $logger,
+    ) {}
 
     public function handle(DeleteUserCommand $cmd): void
     {
-        DB::transaction(function () use ($cmd) {
+        $snapshot = DB::transaction(function () use ($cmd) {
             $user = $this->users->findById(new UserId($cmd->id));
             if ($user === null) {
                 throw new UserNotFoundException($cmd->id);
@@ -27,7 +32,22 @@ final readonly class DeleteUserHandler
                 throw new LastAdminRemovalException();
             }
 
+            $snap = [
+                'id'    => $user->id()?->value,
+                'name'  => $user->name(),
+                'email' => (string) $user->email(),
+                'role'  => $user->role()->value,
+            ];
+
             $this->users->delete($user);
+
+            return $snap;
         });
+
+        $this->logger->log(
+            'users.deleted',
+            new SubjectRef('User', (int) $snapshot['id']),
+            $snapshot,
+        );
     }
 }

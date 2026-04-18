@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Content\Application\UseCase\Categories;
 
+use Audit\Application\Service\ActivityLogger;
+use Audit\Domain\ValueObject\SubjectRef;
 use Content\Application\DTO\CategoryDto;
 use Content\Domain\Exception\CategoryNotFoundException;
 use Content\Domain\Exception\SlugAlreadyExistsException;
@@ -14,11 +16,14 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class UpdateCategoryHandler
 {
-    public function __construct(private CategoryRepository $categories) {}
+    public function __construct(
+        private CategoryRepository $categories,
+        private ActivityLogger $logger,
+    ) {}
 
     public function handle(UpdateCategoryCommand $cmd): CategoryDto
     {
-        return DB::transaction(function () use ($cmd) {
+        $dto = DB::transaction(function () use ($cmd) {
             $c = $this->categories->findById(new CategoryId($cmd->id));
             if ($c === null) {
                 throw new CategoryNotFoundException($cmd->id);
@@ -40,5 +45,13 @@ final readonly class UpdateCategoryHandler
             }
             return CategoryDto::fromDomain($this->categories->save($c));
         });
+
+        $changed = array_filter([
+            'name' => $cmd->name, 'slug' => $cmd->slug, 'description' => $cmd->description,
+        ], fn ($v) => $v !== null);
+
+        $this->logger->log('categories.updated', new SubjectRef('Category', $dto->id), $changed);
+
+        return $dto;
     }
 }

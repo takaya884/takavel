@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Content\Application\UseCase\Articles;
 
+use Audit\Application\Service\ActivityLogger;
+use Audit\Domain\ValueObject\SubjectRef;
 use Content\Application\DTO\ArticleDto;
 use Content\Domain\Exception\SlugAlreadyExistsException;
 use Content\Domain\Model\Article;
@@ -16,11 +18,14 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class CreateArticleHandler
 {
-    public function __construct(private ArticleRepository $articles) {}
+    public function __construct(
+        private ArticleRepository $articles,
+        private ActivityLogger $logger,
+    ) {}
 
     public function handle(CreateArticleCommand $cmd): ArticleDto
     {
-        return DB::transaction(function () use ($cmd) {
+        $dto = DB::transaction(function () use ($cmd) {
             $slug = $cmd->slug !== null ? new Slug($cmd->slug) : Slug::fromTitle($cmd->title);
             if ($this->articles->existsBySlug($slug)) {
                 throw new SlugAlreadyExistsException($slug->value);
@@ -41,5 +46,12 @@ final readonly class CreateArticleHandler
 
             return ArticleDto::fromDomain($this->articles->save($article));
         });
+
+        $this->logger->log('articles.created', new SubjectRef('Article', $dto->id), [
+            'title'  => $dto->title,
+            'status' => $dto->status,
+        ]);
+
+        return $dto;
     }
 }

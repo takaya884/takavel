@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace IdentityAccess\Application\UseCase\CreateUser;
 
+use Audit\Application\Service\ActivityLogger;
+use Audit\Domain\ValueObject\SubjectRef;
 use IdentityAccess\Application\DTO\UserDto;
 use IdentityAccess\Domain\Exception\UserAlreadyExistsException;
 use IdentityAccess\Domain\Model\User;
@@ -15,11 +17,14 @@ use Illuminate\Support\Facades\DB;
 
 final readonly class CreateUserHandler
 {
-    public function __construct(private UserRepository $users) {}
+    public function __construct(
+        private UserRepository $users,
+        private ActivityLogger $logger,
+    ) {}
 
     public function handle(CreateUserCommand $cmd): UserDto
     {
-        return DB::transaction(function () use ($cmd) {
+        $dto = DB::transaction(function () use ($cmd) {
             $email = new Email($cmd->email);
             if ($this->users->existsByEmail($email)) {
                 throw new UserAlreadyExistsException($cmd->email);
@@ -34,5 +39,13 @@ final readonly class CreateUserHandler
 
             return UserDto::fromDomain($this->users->save($user));
         });
+
+        $this->logger->log('users.created', new SubjectRef('User', $dto->id), [
+            'name'  => $dto->name,
+            'email' => $dto->email,
+            'role'  => $dto->role,
+        ]);
+
+        return $dto;
     }
 }

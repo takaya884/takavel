@@ -1,5 +1,6 @@
 <?php
 
+use Audit\Domain\Exception\ActivityLogNotFoundException;
 use Content\Domain\Exception\ArticleNotFoundException;
 use Content\Domain\Exception\CategoryNotFoundException;
 use Content\Domain\Exception\SlugAlreadyExistsException;
@@ -44,7 +45,8 @@ return Application::configure(basePath: dirname(__DIR__))
                 $e instanceof AccessDeniedHttpException   => [403, 'errors/forbidden', 'Forbidden', '権限がありません'],
                 $e instanceof UserNotFoundException,
                 $e instanceof CategoryNotFoundException,
-                $e instanceof ArticleNotFoundException    => [404, 'errors/not-found', 'Not Found', $e->getMessage()],
+                $e instanceof ArticleNotFoundException,
+                $e instanceof ActivityLogNotFoundException => [404, 'errors/not-found', 'Not Found', $e->getMessage()],
                 $e instanceof ModelNotFoundException      => [404, 'errors/not-found', 'Not Found', 'リソースが見つかりません'],
                 $e instanceof NotFoundHttpException       => [404, 'errors/not-found', 'Not Found', 'エンドポイントが見つかりません'],
                 $e instanceof UserAlreadyExistsException,

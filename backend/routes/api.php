@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\Api\V1\ActivityLogController;
 use App\Http\Controllers\Api\V1\ArticleController;
 use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CategoryController;
@@ -41,5 +42,9 @@ Route::prefix('v1')->group(function () {
         Route::get('articles/{id}', [ArticleController::class, 'show'])->whereNumber('id');
         Route::match(['put', 'patch'], 'articles/{id}', [ArticleController::class, 'update'])->whereNumber('id');
         Route::delete('articles/{id}', [ArticleController::class, 'destroy'])->whereNumber('id');
+
+        // Activity Logs (読み取り専用、書き込みはバック UseCase から自動)
+        Route::get('activity-logs', [ActivityLogController::class, 'index']);
+        Route::get('activity-logs/{id}', [ActivityLogController::class, 'show'])->whereNumber('id');
     });
 });
