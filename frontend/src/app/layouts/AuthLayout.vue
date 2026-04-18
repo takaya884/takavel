@@ -8,7 +8,7 @@ import AppSidebar from '../components/AppSidebar.vue'
     <AppHeader />
     <div class="flex flex-1">
       <AppSidebar />
-      <main class="flex-1 p-6">
+      <main class="min-w-0 flex-1 p-4 sm:p-6">
         <router-view />
       </main>
     </div>

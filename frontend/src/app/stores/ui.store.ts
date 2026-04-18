@@ -1,15 +1,33 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
-const KEY = 'takavel.sidebarOpen'
+const KEY_COLLAPSED = 'takavel.sidebarCollapsed'
 
 export const useUiStore = defineStore('ui', () => {
-  const sidebarOpen = ref<boolean>(localStorage.getItem(KEY) !== 'false')
+  // デスクトップ: サイドバーの折りたたみ状態
+  const sidebarCollapsed = ref<boolean>(localStorage.getItem(KEY_COLLAPSED) === 'true')
 
-  function toggleSidebar() {
-    sidebarOpen.value = !sidebarOpen.value
-    localStorage.setItem(KEY, String(sidebarOpen.value))
+  // モバイル: ドロワの開閉状態
+  const mobileDrawerOpen = ref(false)
+
+  function toggleSidebarCollapsed() {
+    sidebarCollapsed.value = !sidebarCollapsed.value
+    localStorage.setItem(KEY_COLLAPSED, String(sidebarCollapsed.value))
   }
 
-  return { sidebarOpen, toggleSidebar }
+  function openMobileDrawer() {
+    mobileDrawerOpen.value = true
+  }
+
+  function closeMobileDrawer() {
+    mobileDrawerOpen.value = false
+  }
+
+  return {
+    sidebarCollapsed,
+    mobileDrawerOpen,
+    toggleSidebarCollapsed,
+    openMobileDrawer,
+    closeMobileDrawer,
+  }
 })

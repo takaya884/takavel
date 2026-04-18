@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/features/auth/stores/auth.store'
+import { useUiStore } from '@/app/stores/ui.store'
 
 const AuthLayout = () => import('@/app/layouts/AuthLayout.vue')
 const LoginPage = () => import('@/features/auth/pages/LoginPage.vue')
@@ -44,4 +45,10 @@ router.beforeEach((to) => {
   if (to.meta.requiresGuest && auth.isAuthenticated) {
     return { name: 'dashboard' }
   }
+})
+
+// ページ遷移時はモバイルドロワを閉じる
+router.afterEach(() => {
+  const ui = useUiStore()
+  ui.closeMobileDrawer()
 })
