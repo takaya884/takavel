@@ -6,9 +6,9 @@ import {
   createUser,
   getUser,
   updateUser,
-  type CreateUserInput,
+  type CreateUserRequest,
   type Role,
-  type UpdateUserInput,
+  type UpdateUserRequest,
 } from '../api/users.api'
 
 const route = useRoute()
@@ -48,7 +48,7 @@ const mutation = useMutation({
     errors.value = {}
     serverError.value = null
     if (isEdit.value) {
-      const payload: UpdateUserInput = {
+      const payload: UpdateUserRequest = {
         name: name.value,
         email: email.value,
         role: role.value,
@@ -56,7 +56,7 @@ const mutation = useMutation({
       if (password.value) payload.password = password.value
       return await updateUser(id.value as number, payload)
     } else {
-      const payload: CreateUserInput = {
+      const payload: CreateUserRequest = {
         name: name.value,
         email: email.value,
         password: password.value,

@@ -715,11 +715,14 @@ src/features/
 
 ### 8.7 ドキュメント化
 
-- **OpenAPI 3.1** を正とする
-- 生成方法は 2 択（最終決定は未決）
-  1. コードファースト: `darkaonline/l5-swagger`（PHP アノテーション→生成）
-  2. スキーマファースト: `openapi.yaml` を手書き → CI で Laravel ルートとの乖離を検査
-- `openapi-typescript` でフロント型を自動生成（§5.4）
+- **スキーマファースト** 採用: `docs/openapi.yaml` を正、OpenAPI 3.1
+- 検証: `make openapi-lint`（Spectral + spectral:oas ベース）
+- 型生成: `make openapi-types` → `frontend/src/shared/api/types.gen.ts`
+  - CI（`.github/workflows/openapi-check.yml`）で再生成→`git diff` 検査し、ドリフトがあれば PR を落とす
+  - 生成物は **手動編集禁止**、常に yaml が正
+- 再エクスポート: `frontend/src/shared/api/schemas.ts` で `User` `Article` 等を使いやすい名前で公開
+- フロントの各 `api.ts` は `schemas.ts` から型を import することで **バックの変更が型エラーとして伝播**
+- TS 6 対応: 現在 `openapi-typescript` は TS 5 peer のため devDeps には入れず、Docker one-off で生成している（Makefile 参照）
 
 ### 8.8 エンドポイント定義（初期）
 
@@ -917,7 +920,7 @@ php artisan db:seed
 - KAGOYA VPS のプラン（2GB メモリ以上推奨）
 - GitHub リポジトリ名・公開/非公開
 - CI/CD を最初からやるか、手動運用を体験してから自動化するか
-- API クライアントを axios 手書き型 or openapi-fetch 生成型 のどちらで始めるか
+- API クライアント: 現状は **axios + openapi-typescript 生成の型を再利用**。`openapi-fetch` への置換は将来検討
 - `/register`（自己登録）を公開するか、**画面からの管理者作成のみ**にするか
 - ユーザー管理の認可レベル（Phase A: 全員可 / Phase B: admin のみ）
 - `deptrac` で DDD レイヤー規約を CI 検査するか

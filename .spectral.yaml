@@ -1,0 +1,11 @@
+extends:
+  - spectral:oas
+rules:
+  # 長文 description の強制は学習プロジェクトでは抑える
+  operation-description: off
+  info-contact: off
+  info-description: off
+  operation-tag-defined: warn
+  oas3-unused-component: warn
+  # TODO: 型生成時に operationId を全エンドポイントに付けたら warn に戻す
+  operation-operationId: off

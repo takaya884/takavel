@@ -1,0 +1,693 @@
+openapi: 3.1.0
+info:
+  title: takavel API
+  version: 1.0.0
+  description: |
+    Laravel × Vue SPA 学習プロジェクト takavel の REST API。
+    認証は JWT Bearer、レスポンスは snake_case。
+    エラーは RFC 7807 Problem Details 準拠。
+  contact:
+    name: takavel
+    url: https://github.com/takaya884/takavel
+
+servers:
+  - url: http://localhost:8000/api/v1
+    description: ローカル開発
+  - url: https://api.example.com/api/v1
+    description: 本番（KAGOYA VPS）
+
+tags:
+  - name: Auth
+    description: 認証 / トークン
+  - name: Users
+    description: ユーザー管理 (admin 専用)
+  - name: Categories
+    description: カテゴリ (admin 書込 / 全ロール読込)
+  - name: Articles
+    description: 記事 (ロール別権限)
+
+security:
+  - bearerAuth: []
+
+paths:
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: ログイン（JWT 発行）
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 認証成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LoginResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: 現在のユーザー取得
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      summary: ログアウト（トークン無効化）
+      responses:
+        '204':
+          description: 成功（本文なし）
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: アクセストークン再発行
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/TokenResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users:
+    get:
+      tags: [Users]
+      summary: ユーザー一覧
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: q
+          in: query
+          schema: { type: string }
+          description: 名前・メールの部分一致
+        - name: filter[role]
+          in: query
+          schema: { $ref: '#/components/schemas/Role' }
+        - name: sort
+          in: query
+          schema: { type: string, default: '-created_at' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUsers'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Users]
+      summary: ユーザー作成 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: 作成成功
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserEnvelope'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /users/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    get:
+      tags: [Users]
+      summary: ユーザー詳細 (admin)
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Users]
+      summary: ユーザー部分更新 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    put:
+      tags: [Users]
+      summary: ユーザー置換更新 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Users]
+      summary: ユーザー削除 (admin、自分・最後の admin は不可)
+      responses:
+        '204':
+          description: 成功（本文なし）
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /categories:
+    get:
+      tags: [Categories]
+      summary: カテゴリ一覧
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, default: 'name' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedCategories' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Categories]
+      summary: カテゴリ作成 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCategoryRequest' }
+      responses:
+        '201':
+          description: 成功
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    get:
+      tags: [Categories]
+      summary: カテゴリ詳細
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Categories]
+      summary: カテゴリ部分更新 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCategoryRequest' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    put:
+      tags: [Categories]
+      summary: カテゴリ置換更新 (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCategoryRequest' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CategoryEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Categories]
+      summary: カテゴリ削除 (admin)
+      responses:
+        '204':
+          description: 成功（本文なし）
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /articles:
+    get:
+      tags: [Articles]
+      summary: 記事一覧（viewer は published のみ）
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PerPage'
+        - name: q
+          in: query
+          schema: { type: string }
+          description: title / body の部分一致
+        - name: filter[status]
+          in: query
+          schema: { $ref: '#/components/schemas/ArticleStatus' }
+        - name: filter[category_id]
+          in: query
+          schema: { type: integer }
+        - name: filter[author_id]
+          in: query
+          schema: { type: integer }
+        - name: sort
+          in: query
+          schema: { type: string, default: '-created_at' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PaginatedArticles' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [Articles]
+      summary: 記事作成 (editor, admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateArticleRequest' }
+      responses:
+        '201':
+          description: 成功
+          headers:
+            Location: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  /articles/{id}:
+    parameters:
+      - $ref: '#/components/parameters/IdPathParam'
+    get:
+      tags: [Articles]
+      summary: 記事詳細
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Articles]
+      summary: 記事部分更新
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateArticleRequest' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    put:
+      tags: [Articles]
+      summary: 記事置換更新
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateArticleRequest' }
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ArticleEnvelope' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Articles]
+      summary: 記事削除
+      responses:
+        '204':
+          description: 成功（本文なし）
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    IdPathParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+
+  schemas:
+    # ---- Meta / Paginated ----
+    Meta:
+      type: object
+      required: [page, per_page, total, total_pages]
+      properties:
+        page:        { type: integer }
+        per_page:    { type: integer }
+        total:       { type: integer }
+        total_pages: { type: integer }
+
+    # ---- Enums ----
+    Role:
+      type: string
+      enum: [admin, editor, viewer]
+    ArticleStatus:
+      type: string
+      enum: [draft, published, archived]
+
+    # ---- Auth ----
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:    { type: string, maxLength: 255 }
+        password: { type: string, minLength: 1, maxLength: 255 }
+
+    TokenResponse:
+      type: object
+      required: [access_token, token_type, expires_in]
+      properties:
+        access_token: { type: string, description: JWT }
+        token_type:   { type: string, enum: [Bearer] }
+        expires_in:   { type: integer, description: '秒数' }
+
+    LoginResponse:
+      allOf:
+        - $ref: '#/components/schemas/TokenResponse'
+        - type: object
+          required: [user]
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+
+    # ---- User ----
+    User:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id:    { type: integer, example: 1 }
+        name:  { type: string }
+        email: { type: string }
+        role:  { $ref: '#/components/schemas/Role' }
+        email_verified_at: { type: [string, 'null'], format: date-time }
+        created_at:        { type: [string, 'null'], format: date-time }
+        updated_at:        { type: [string, 'null'], format: date-time }
+
+    UserEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/User' }
+
+    PaginatedUsers:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/User' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    CreateUserRequest:
+      type: object
+      required: [name, email, password, role]
+      properties:
+        name:     { type: string, minLength: 1, maxLength: 100 }
+        email:    { type: string, maxLength: 255 }
+        password: { type: string, minLength: 4, maxLength: 255 }
+        role:     { $ref: '#/components/schemas/Role' }
+
+    UpdateUserRequest:
+      type: object
+      properties:
+        name:     { type: string, minLength: 1, maxLength: 100 }
+        email:    { type: string, maxLength: 255 }
+        password: { type: string, minLength: 4, maxLength: 255 }
+        role:     { $ref: '#/components/schemas/Role' }
+
+    # ---- Category ----
+    Category:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id:          { type: integer, example: 1 }
+        name:        { type: string }
+        slug:        { type: string, pattern: '^[a-z0-9-]+$' }
+        description: { type: [string, 'null'] }
+        articles_count: { type: [integer, 'null'] }
+        created_at:  { type: [string, 'null'], format: date-time }
+        updated_at:  { type: [string, 'null'], format: date-time }
+
+    CategoryEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Category' }
+
+    PaginatedCategories:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Category' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    CreateCategoryRequest:
+      type: object
+      required: [name]
+      properties:
+        name:        { type: string, minLength: 1, maxLength: 100 }
+        slug:        { type: [string, 'null'], pattern: '^[a-z0-9-]+$', maxLength: 120 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+
+    UpdateCategoryRequest:
+      type: object
+      properties:
+        name:        { type: string, minLength: 1, maxLength: 100 }
+        slug:        { type: string, pattern: '^[a-z0-9-]+$', maxLength: 120 }
+        description: { type: [string, 'null'], maxLength: 2000 }
+
+    # ---- Article ----
+    Article:
+      type: object
+      required: [id, author_id, title, slug, body, status]
+      properties:
+        id:          { type: integer, example: 1 }
+        author_id:   { type: integer }
+        category_id: { type: [integer, 'null'] }
+        title:       { type: string }
+        slug:        { type: string, pattern: '^[a-z0-9-]+$' }
+        body:        { type: string }
+        status:      { $ref: '#/components/schemas/ArticleStatus' }
+        published_at: { type: [string, 'null'], format: date-time }
+        created_at:   { type: [string, 'null'], format: date-time }
+        updated_at:   { type: [string, 'null'], format: date-time }
+
+    ArticleEnvelope:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Article' }
+
+    PaginatedArticles:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Article' }
+        meta: { $ref: '#/components/schemas/Meta' }
+
+    CreateArticleRequest:
+      type: object
+      required: [title, body]
+      properties:
+        title:       { type: string, minLength: 1, maxLength: 200 }
+        body:        { type: string, maxLength: 100000 }
+        slug:        { type: [string, 'null'], pattern: '^[a-z0-9-]+$', maxLength: 220 }
+        category_id: { type: [integer, 'null'] }
+        status:      { $ref: '#/components/schemas/ArticleStatus' }
+
+    UpdateArticleRequest:
+      type: object
+      properties:
+        title:       { type: string, minLength: 1, maxLength: 200 }
+        body:        { type: string, maxLength: 100000 }
+        slug:        { type: string, pattern: '^[a-z0-9-]+$', maxLength: 220 }
+        category_id: { type: [integer, 'null'] }
+        status:      { $ref: '#/components/schemas/ArticleStatus' }
+
+    # ---- Problem Details (RFC 7807) ----
+    ProblemDetails:
+      type: object
+      required: [type, title, status]
+      properties:
+        type:     { type: string, format: uri }
+        title:    { type: string }
+        status:   { type: integer }
+        detail:   { type: string }
+        instance: { type: string }
+        trace_id: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+
+  responses:
+    Unauthorized:
+      description: 未認証
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Forbidden:
+      description: 権限なし
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    NotFound:
+      description: リソース不在
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: 競合（一意制約・最後の admin 等）
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ValidationError:
+      description: バリデーション失敗
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    RateLimited:
+      description: レート制限超過
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }

@@ -1,27 +1,18 @@
 import { api } from '@/shared/api/client'
 import type { Paginated } from '@/shared/api/pagination'
+import type {
+  Category,
+  CreateCategoryRequest,
+  UpdateCategoryRequest,
+} from '@/shared/api/schemas'
 
-export interface Category {
-  id: number
-  name: string
-  slug: string
-  description: string | null
-  articles_count: number | null
-  created_at: string | null
-  updated_at: string | null
-}
+export type { Category, CreateCategoryRequest, UpdateCategoryRequest }
 
 export interface CategoryListParams {
   page?: number
   per_page?: number
   q?: string
   sort?: string
-}
-
-export interface CategoryInput {
-  name: string
-  slug?: string
-  description?: string | null
 }
 
 export async function listCategories(params: CategoryListParams = {}): Promise<Paginated<Category>> {
@@ -39,12 +30,12 @@ export async function getCategory(id: number): Promise<Category> {
   return data.data
 }
 
-export async function createCategory(input: CategoryInput): Promise<Category> {
+export async function createCategory(input: CreateCategoryRequest): Promise<Category> {
   const { data } = await api.post<{ data: Category }>('/categories', input)
   return data.data
 }
 
-export async function updateCategory(id: number, input: Partial<CategoryInput>): Promise<Category> {
+export async function updateCategory(id: number, input: UpdateCategoryRequest): Promise<Category> {
   const { data } = await api.patch<{ data: Category }>(`/categories/${id}`, input)
   return data.data
 }

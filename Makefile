@@ -129,8 +129,14 @@ format: ## Pint + Prettier で自動整形
 	$(DC) exec frontend npm run format
 
 # ---- OpenAPI ----
-openapi-types: ## OpenAPI からフロント型生成
-	$(DC) exec frontend npx openapi-typescript ../docs/openapi.yaml -o src/shared/api/types.gen.ts
+openapi-lint: ## docs/openapi.yaml を Spectral で lint
+	docker run --rm -e HOME=/tmp -u $$(id -u):$$(id -g) -v $$(pwd):/work -w /work node:22-bookworm-slim \
+		sh -c 'npx --yes @stoplight/spectral-cli@6 lint docs/openapi.yaml'
+
+openapi-types: ## OpenAPI → frontend/src/shared/api/types.gen.ts を再生成
+	docker run --rm -e HOME=/tmp -u $$(id -u):$$(id -g) -v $$(pwd):/work -w /work node:22-bookworm-slim \
+		sh -c 'npx --yes openapi-typescript@7 docs/openapi.yaml -o frontend/src/shared/api/types.gen.ts'
+	@echo "✔ 型を再生成したよ〜"
 
 # ---- クリーンアップ ----
 clean: ## コンテナ・ボリューム削除（DB データも消える）

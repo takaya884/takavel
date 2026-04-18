@@ -1,20 +1,13 @@
 import { api } from '@/shared/api/client'
 import type { Paginated } from '@/shared/api/pagination'
+import type {
+  Article,
+  ArticleStatus,
+  CreateArticleRequest,
+  UpdateArticleRequest,
+} from '@/shared/api/schemas'
 
-export type ArticleStatus = 'draft' | 'published' | 'archived'
-
-export interface Article {
-  id: number
-  author_id: number
-  category_id: number | null
-  title: string
-  slug: string
-  body: string
-  status: ArticleStatus
-  published_at: string | null
-  created_at: string | null
-  updated_at: string | null
-}
+export type { Article, ArticleStatus, CreateArticleRequest, UpdateArticleRequest }
 
 export interface ArticleListParams {
   page?: number
@@ -24,14 +17,6 @@ export interface ArticleListParams {
   'filter[category_id]'?: number
   'filter[author_id]'?: number
   sort?: string
-}
-
-export interface ArticleInput {
-  title: string
-  body: string
-  category_id?: number | null
-  slug?: string
-  status?: ArticleStatus
 }
 
 export async function listArticles(params: ArticleListParams = {}): Promise<Paginated<Article>> {
@@ -44,12 +29,12 @@ export async function getArticle(id: number): Promise<Article> {
   return data.data
 }
 
-export async function createArticle(input: ArticleInput): Promise<Article> {
+export async function createArticle(input: CreateArticleRequest): Promise<Article> {
   const { data } = await api.post<{ data: Article }>('/articles', input)
   return data.data
 }
 
-export async function updateArticle(id: number, input: Partial<ArticleInput>): Promise<Article> {
+export async function updateArticle(id: number, input: UpdateArticleRequest): Promise<Article> {
   const { data } = await api.patch<{ data: Article }>(`/articles/${id}`, input)
   return data.data
 }

@@ -1,17 +1,13 @@
 import { api } from '@/shared/api/client'
 import type { Paginated } from '@/shared/api/pagination'
+import type {
+  CreateUserRequest,
+  Role,
+  UpdateUserRequest,
+  User,
+} from '@/shared/api/schemas'
 
-export type Role = 'admin' | 'editor' | 'viewer'
-
-export interface User {
-  id: number
-  name: string
-  email: string
-  role: Role
-  email_verified_at: string | null
-  created_at: string | null
-  updated_at: string | null
-}
+export type { Role, User, CreateUserRequest, UpdateUserRequest }
 
 export interface UserListParams {
   page?: number
@@ -20,20 +16,6 @@ export interface UserListParams {
   'filter[role]'?: Role
   sort?: string
 }
-
-export interface CreateUserInput {
-  name: string
-  email: string
-  password: string
-  role: Role
-}
-
-export type UpdateUserInput = Partial<{
-  name: string
-  email: string
-  password: string
-  role: Role
-}>
 
 export async function listUsers(params: UserListParams = {}): Promise<Paginated<User>> {
   const { data } = await api.get<Paginated<User>>('/users', { params })
@@ -45,12 +27,12 @@ export async function getUser(id: number): Promise<User> {
   return data.data
 }
 
-export async function createUser(input: CreateUserInput): Promise<User> {
+export async function createUser(input: CreateUserRequest): Promise<User> {
   const { data } = await api.post<{ data: User }>('/users', input)
   return data.data
 }
 
-export async function updateUser(id: number, input: UpdateUserInput): Promise<User> {
+export async function updateUser(id: number, input: UpdateUserRequest): Promise<User> {
   const { data } = await api.patch<{ data: User }>(`/users/${id}`, input)
   return data.data
 }
