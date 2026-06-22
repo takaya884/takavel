@@ -64,7 +64,7 @@ jobs:
 
       # ビルド成果物をアーティファクトに残す（学習用：他ジョブに渡せる）
       - name: Upload build artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: frontend-dist-${{ github.sha }}
           path: frontend/dist
